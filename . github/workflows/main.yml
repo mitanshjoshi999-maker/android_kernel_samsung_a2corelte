@@ -1,0 +1,55 @@
+name: Build Kernel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packages
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            gcc-arm-linux-gnueabi \
+            gcc-aarch64-linux-gnu \
+            bc bison flex libssl-dev make
+
+      - name: Build
+        run: |
+          set -ex
+
+          echo "Current directory:"
+          pwd
+
+          echo "Listing Makefiles:"
+          find . -name Makefile | head -5
+
+          echo "Repository root:"
+          ls
+
+          echo "Running defconfig..."
+          make exynos7870-a2corelte_defconfig
+
+          echo "Starting kernel build..."
+          make -j$(nproc) V=1 2>&1 | tee build.log
+
+          echo "Kernel build finished."
+
+      - name: Upload kernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel
+          path: |
+            arch/arm64/boot/Image*
+            arch/arm64/boot/dts
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
